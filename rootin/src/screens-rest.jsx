@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useMemo, useCallback, Fragment } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Eye, EyeOff, Mail, Lock, User, Check, ArrowLeft } from 'lucide-react';
+import { Eye, EyeOff, Mail, Lock, User, Check, ArrowLeft, Sprout } from 'lucide-react';
 import { getPlants } from './api/collection.js';
 import { generateSummary, generateQuiz, saveResult, fetchResults, deleteResult } from './api/ai.js';
 import { getPots } from './api/pot.js';
@@ -2145,6 +2145,13 @@ function StrengthMeter({ pc }) {
   );
 }
 
+// 시연용 체험 계정 (백엔드 UserPotSeeder가 만드는 test@rootin.com).
+// 포트폴리오를 보는 사람이 가입 없이 바로 둘러볼 수 있게 로그인 화면에 버튼으로 둔다.
+const DEMO_ACCOUNT = {
+  email: import.meta.env.VITE_DEMO_EMAIL || 'test@rootin.com',
+  password: import.meta.env.VITE_DEMO_PASSWORD || 'test1234',
+};
+
 function AuthScreen({ onAuth, onBackToLanding }) {
   const [mode, setMode] = useState('login'); // login | signup
   const [email, setEmail] = useState('');
@@ -2238,6 +2245,27 @@ function AuthScreen({ onAuth, onBackToLanding }) {
     }
   }
 
+  // 체험 계정으로 한 번에 로그인. 입력칸에도 계정을 채워 보여 줘서 무슨 일이 일어나는지 알 수 있게 한다.
+  async function handleDemoLogin() {
+    if (loading) return;
+    setMode('login');
+    setError(null);
+    setEmail(DEMO_ACCOUNT.email);
+    setPassword(DEMO_ACCOUNT.password);
+    setLoading(true);
+    try {
+      const { login } = await import('./api/auth.js');
+      await login(DEMO_ACCOUNT);
+      const { getMe } = await import('./api/user.js');
+      const userData = await getMe();
+      onAuth(userData);
+    } catch (err) {
+      setError(parseApiError(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
   function switchMode(nextMode) {
     setMode(nextMode);
     setError(null);
@@ -2311,13 +2339,40 @@ function AuthScreen({ onAuth, onBackToLanding }) {
             {mode === 'login' ? '오늘의 한 줄을 기록할 시간이에요.' : '이메일만 있으면 바로 첫 화분을 받아요.'}
           </div>
 
+          {/* 체험 계정: 처음 온 사람이 가입 없이 바로 둘러보는 입구 */}
+          {mode === 'login' && (
+            <div style={{ marginTop: 24, padding: '16px 16px 14px', borderRadius: 14, background: 'linear-gradient(180deg, #F4FAF5 0%, #fff 100%)', border: '1px solid #CFE5D6', boxShadow: '0 1px 2px rgba(46,42,33,0.05)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ display: 'inline-flex', width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center', background: '#E3F1E7', color: '#2F8F54' }}>
+                  <Sprout size={15} strokeWidth={2.3} />
+                </span>
+                <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--ink)', fontFamily: 'var(--font-display)' }}>처음 오셨나요?</span>
+              </div>
+              <p style={{ margin: '8px 0 0', fontSize: 12.5, lineHeight: 1.6, color: 'var(--ink-2)' }}>
+                가입하지 않아도 <b style={{ color: '#2F8F54', fontWeight: 600 }}>체험 계정</b>으로 바로 들어가 볼 수 있어요.
+                기록이 쌓인 정원, 대시보드, 도감을 그대로 둘러보세요.
+              </p>
+              <Btn
+                variant="primary"
+                style={{ width: '100%', marginTop: 12, opacity: loading ? 0.7 : 1 }}
+                onClick={handleDemoLogin}
+                disabled={loading}
+              >
+                {loading ? '정원으로 가는 중…' : '체험 계정으로 바로 둘러보기 →'}
+              </Btn>
+              <div style={{ marginTop: 9, fontSize: 11.5, lineHeight: 1.55, color: 'var(--ink-3)' }}>
+                {DEMO_ACCOUNT.email} / {DEMO_ACCOUNT.password} · 여러 사람이 함께 쓰는 계정이라 다른 방문자의 기록이 보일 수 있어요.
+              </div>
+            </div>
+          )}
+
           {/* Google */}
           <button
             onClick={handleGoogleLogin}
             disabled={loading || !GOOGLE_CLIENT_ID}
             style={{
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
-              width: '100%', marginTop: 26, padding: '12px 16px', borderRadius: 12,
+              width: '100%', marginTop: mode === 'login' ? 18 : 26, padding: '12px 16px', borderRadius: 12,
               background: '#fff', border: '1px solid var(--rule-2)',
               fontSize: 13.5, fontWeight: 500, color: 'var(--ink)',
               opacity: (!GOOGLE_CLIENT_ID || loading) ? 0.5 : 1,
